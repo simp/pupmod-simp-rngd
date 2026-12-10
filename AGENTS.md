@@ -37,12 +37,14 @@ All behavior lives in the one class, `rngd` (`manifests/init.pp`):
   these is non-`undef`. When declared, it carries
   `require => Package[$package_name]`.
 
-- **FIPS on the RedHat OS family** — when `$service_ensure` is `running`,
-  `os.family` is `RedHat` and the `fips_enabled` fact is true, `ensure` is
-  left off the service resource (and the resource is not declared at all if
-  `$service_enable` is also `undef`). The EL `rngd.service` unit has
-  `ConditionKernelCommandLine=!fips=1`, so systemd never starts it there and
-  enforcing `running` would report a change on every run.
+- **Unit start conditions** — `$service_start_conditions` lists the conditions
+  (`fips`, `container`) under which the OS's systemd unit refuses to start;
+  the per-OS-family defaults are in `data/`. When `$service_ensure` is
+  `running` and a listed condition holds, `ensure` is left off the service
+  resource, which is still declared. `fips` is read from the kernel command
+  line (`cmdline` fact from simplib), not from `fips_enabled`, because that is
+  what the unit's `ConditionKernelCommandLine=!fips=1` tests; `container` is
+  read from the `virtual` fact.
 
 There are no other classes, defined types, facts, functions, or templates.
 

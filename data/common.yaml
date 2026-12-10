@@ -1,3 +1,6 @@
 ---
 rngd::package_name: 'rng-tools'
 rngd::service_name: 'rngd'
+# Conditions in the OS's systemd unit that stop it from starting. Units with
+# none (Debian and Ubuntu's rng-tools5) use this empty default.
+rngd::service_start_conditions: []

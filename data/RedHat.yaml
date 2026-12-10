@@ -1,0 +1,6 @@
+---
+# The EL8, EL9 and EL10 rng-tools packages ship `rngd.service` with
+# `ConditionKernelCommandLine=!fips=1` and `ConditionVirtualization=!container`.
+rngd::service_start_conditions:
+  - 'fips'
+  - 'container'

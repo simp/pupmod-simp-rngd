@@ -80,7 +80,14 @@ describe 'rngd class' do
 
         describe service('rngd') do
           it { is_expected.to be_enabled }
-          it { is_expected.to be_running }
+
+          # The EL unit has `ConditionKernelCommandLine=!fips=1`: with FIPS
+          # enabled systemd never starts it, and the module must not try to.
+          if fips_enabled?(host)
+            it { is_expected.not_to be_running }
+          else
+            it { is_expected.to be_running }
+          end
         end
       end
     end
