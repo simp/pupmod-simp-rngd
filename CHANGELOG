@@ -1,3 +1,10 @@
+* Thu Dec 10 2026 Hazel Caballero <hazel@sicura.us> - 0.2.1
+- Fixed `rngd::service_ensure: running` reporting a change on every Puppet run
+  on the RedHat OS family with FIPS enabled. The `rngd.service` unit shipped
+  there has `ConditionKernelCommandLine=!fips=1`, so systemd never starts it;
+  the module no longer enforces `running` in that case and still applies
+  `rngd::service_enable`.
+
 * Thu Oct 08 2026 Steven Pritchard <steve@sicura.us> - 0.2.0
 - Add support for OpenVox 9
 - Update metadata.json dependency ranges from the Forge

@@ -82,6 +82,55 @@ shared_examples 'rngd' do |os_facts|
     it { is_expected.to contain_service(names[:service]).without_ensure }
   end
 
+  # The EL rngd.service unit has `ConditionKernelCommandLine=!fips=1`, so
+  # systemd never starts it with FIPS enabled. Enforcing `running` there would
+  # report a change on every run.
+  context 'with FIPS enabled' do
+    # FacterDB factsets key `os` with strings, the SIMP ones with symbols
+    el = (os_facts[:os]['family'] || os_facts[:os][:family]) == 'RedHat'
+
+    let(:facts) { os_facts.merge(fips_enabled: true) }
+
+    context 'with service_ensure running and service_enable true' do
+      let(:params) { { service_ensure: 'running', service_enable: true } }
+
+      it { is_expected.to compile.with_all_deps }
+      it { is_expected.to contain_service(names[:service]).with(enable: true) }
+
+      if el
+        it { is_expected.to contain_service(names[:service]).without_ensure }
+      else
+        it { is_expected.to contain_service(names[:service]).with(ensure: 'running') }
+      end
+    end
+
+    context 'with only service_ensure running' do
+      let(:params) { { service_ensure: 'running' } }
+
+      it { is_expected.to compile.with_all_deps }
+
+      if el
+        it { is_expected.not_to contain_service(names[:service]) }
+      else
+        it { is_expected.to contain_service(names[:service]).with(ensure: 'running') }
+      end
+    end
+
+    context 'with service_ensure stopped' do
+      let(:params) { { service_ensure: 'stopped' } }
+
+      it { is_expected.to compile.with_all_deps }
+      it { is_expected.to contain_service(names[:service]).with(ensure: 'stopped') }
+    end
+  end
+
+  context 'with FIPS disabled and service_ensure running' do
+    let(:facts) { os_facts.merge(fips_enabled: false) }
+    let(:params) { { service_ensure: 'running' } }
+
+    it { is_expected.to contain_service(names[:service]).with(ensure: 'running') }
+  end
+
   context 'with the package removed ($package_ensure => absent)' do
     let(:params) { { package_ensure: 'absent' } }
 

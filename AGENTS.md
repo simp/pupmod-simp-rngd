@@ -37,6 +37,13 @@ All behavior lives in the one class, `rngd` (`manifests/init.pp`):
   these is non-`undef`. When declared, it carries
   `require => Package[$package_name]`.
 
+- **FIPS on the RedHat OS family** — when `$service_ensure` is `running`,
+  `os.family` is `RedHat` and the `fips_enabled` fact is true, `ensure` is
+  left off the service resource (and the resource is not declared at all if
+  `$service_enable` is also `undef`). The EL `rngd.service` unit has
+  `ConditionKernelCommandLine=!fips=1`, so systemd never starts it there and
+  enforcing `running` would report a change on every run.
+
 There are no other classes, defined types, facts, functions, or templates.
 
 **Do not add automatic service management, config-file ownership, or

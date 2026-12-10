@@ -79,6 +79,12 @@ rngd::service_ensure: 'running'
 rngd::service_enable: true
 ```
 
+On the RedHat OS family with FIPS enabled, the module does not enforce
+`service_ensure => 'running'`. The `rngd.service` unit shipped there has
+`ConditionKernelCommandLine=!fips=1`, so systemd never starts the service and
+Puppet would otherwise report a change on every run. `service_enable` is still
+applied.
+
 You can optionally pin the version of the `rng-tools` package by specifying
 the `$package_ensure` parameter when calling the class:
 

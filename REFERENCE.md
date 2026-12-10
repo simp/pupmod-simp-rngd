@@ -66,6 +66,11 @@ The state of the rngd service
 
 * If this and `$service_enable` are both `undef` (the default), the
   service is left unmanaged
+* On the RedHat OS family with FIPS enabled, `running` is not enforced:
+  the `rngd.service` unit shipped there has
+  `ConditionKernelCommandLine=!fips=1`, so systemd never starts it and
+  Puppet would report a change on every run. `$service_enable` and
+  `stopped` are still applied.
 
 Default value: `undef`
 
