@@ -1,8 +1,13 @@
 require 'spec_helper'
 
 # Expected per-OS-family package/service names (see hiera.yaml + data/)
+# FacterDB factsets key `os` with strings, the SIMP ones with symbols
+def os_family(os_facts)
+  os_facts[:os]['family'] || os_facts[:os][:family]
+end
+
 def expected_names(os_facts)
-  case os_facts[:os]['family']
+  case os_family(os_facts)
   when 'Debian'
     { package: 'rng-tools5', service: 'rngd' }
   when 'Suse'
@@ -80,6 +85,86 @@ shared_examples 'rngd' do |os_facts|
     it { is_expected.to compile.with_all_deps }
     it { is_expected.to contain_service(names[:service]).with(enable: false) }
     it { is_expected.to contain_service(names[:service]).without_ensure }
+  end
+
+  # systemd skips the start of a unit whose conditions are not met, so
+  # enforcing `running` there would report a change on every run. Which
+  # conditions a unit has comes from module data, per OS family.
+  conditions = { 'RedHat' => ['fips', 'container'], 'Suse' => ['container'] }.fetch(os_family(os_facts), [])
+
+  {
+    'fips'      => { cmdline: { 'fips' => '1' } },
+    'container' => { virtual: 'docker' },
+  }.each do |condition, condition_facts|
+    context "when the #{condition} condition holds" do
+      let(:facts) { os_facts.merge(condition_facts) }
+
+      context 'with service_ensure running and service_enable true' do
+        let(:params) { { service_ensure: 'running', service_enable: true } }
+
+        it { is_expected.to compile.with_all_deps }
+        it { is_expected.to contain_service(names[:service]).with(enable: true) }
+
+        if conditions.include?(condition)
+          it { is_expected.to contain_service(names[:service]).without_ensure }
+        else
+          it { is_expected.to contain_service(names[:service]).with(ensure: 'running') }
+        end
+      end
+
+      # The resource must stay in the catalog so that other resources can
+      # still refer to it.
+      context 'with only service_ensure running' do
+        let(:params) { { service_ensure: 'running' } }
+
+        it { is_expected.to compile.with_all_deps }
+
+        if conditions.include?(condition)
+          it { is_expected.to contain_service(names[:service]).without_ensure }
+        else
+          it { is_expected.to contain_service(names[:service]).with(ensure: 'running') }
+        end
+      end
+
+      context 'with service_ensure stopped' do
+        let(:params) { { service_ensure: 'stopped' } }
+
+        it { is_expected.to contain_service(names[:service]).with(ensure: 'stopped') }
+      end
+
+      context 'with service_start_conditions emptied' do
+        let(:params) { { service_ensure: 'running', service_start_conditions: [] } }
+
+        it { is_expected.to contain_service(names[:service]).with(ensure: 'running') }
+      end
+    end
+  end
+
+  context 'when fips is repeated on the kernel command line' do
+    let(:facts) { os_facts.merge(cmdline: { 'fips' => ['0', '1'] }) }
+    let(:params) { { service_ensure: 'running' } }
+
+    if conditions.include?('fips')
+      it { is_expected.to contain_service(names[:service]).without_ensure }
+    else
+      it { is_expected.to contain_service(names[:service]).with(ensure: 'running') }
+    end
+  end
+
+  # Only the kernel command line and the `virtual` fact are tested; the
+  # `fips_enabled` fact is not, whatever its value or type.
+  context 'when no condition holds' do
+    let(:facts) { os_facts.merge(cmdline: { 'fips' => '0' }, virtual: 'kvm', fips_enabled: 'false') }
+    let(:params) { { service_ensure: 'running' } }
+
+    it { is_expected.to contain_service(names[:service]).with(ensure: 'running') }
+  end
+
+  context 'without a cmdline fact' do
+    let(:facts) { os_facts.reject { |k, _| k == :cmdline }.merge(virtual: 'physical') }
+    let(:params) { { service_ensure: 'running' } }
+
+    it { is_expected.to contain_service(names[:service]).with(ensure: 'running') }
   end
 
   context 'with the package removed ($package_ensure => absent)' do

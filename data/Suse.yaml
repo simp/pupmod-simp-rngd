@@ -3,3 +3,6 @@
 # SLES) ships its systemd unit as `rng-tools.service` rather than
 # `rngd.service`.
 rngd::service_name: 'rng-tools'
+# The unit has `ConditionVirtualization=!container`.
+rngd::service_start_conditions:
+  - 'container'

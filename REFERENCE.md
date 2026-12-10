@@ -33,6 +33,7 @@ The following parameters are available in the `rngd` class:
 * [`package_ensure`](#-rngd--package_ensure)
 * [`service_ensure`](#-rngd--service_ensure)
 * [`service_enable`](#-rngd--service_enable)
+* [`service_start_conditions`](#-rngd--service_start_conditions)
 
 ##### <a name="-rngd--package_name"></a>`package_name`
 
@@ -66,6 +67,9 @@ The state of the rngd service
 
 * If this and `$service_enable` are both `undef` (the default), the
   service is left unmanaged
+* `running` is not enforced while a condition listed in
+  `$service_start_conditions` holds on the node. `$service_enable` and
+  `stopped` are still applied.
 
 Default value: `undef`
 
@@ -79,3 +83,22 @@ Whether the rngd service should be enabled to start at boot
   service is left unmanaged
 
 Default value: `undef`
+
+##### <a name="-rngd--service_start_conditions"></a>`service_start_conditions`
+
+Data type: `Array[Enum['fips', 'container']]`
+
+The conditions under which the OS's systemd unit refuses to start. The
+default comes from module data and matches the unit each OS family ships
+
+* `fips`: the unit has `ConditionKernelCommandLine=!fips=1`. It holds when
+  the kernel command line has `fips=1`.
+* `container`: the unit has `ConditionVirtualization=!container`. It holds
+  when the `virtual` fact names a container runtime.
+* While a listed condition holds, systemd skips the start and reports
+  success, so `$service_ensure => 'running'` could never converge and is
+  left off the service resource.
+* Set this to `[]` to always enforce `running`, for example when a
+  drop-in removes the conditions from the unit.
+
+Default value: `[]`
